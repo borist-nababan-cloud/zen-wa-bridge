@@ -67,9 +67,9 @@ Simpan hasilnya; nilai ini harus **sama persis** antara Environment Variable `BR
    TZ=Asia/Jakarta
    PORT=8085
    DATA_DIR=/data
-   BRIDGE_SECRET=<tempel_secret_64_karakter_staging>
+   BRIDGE_SECRET=4daace7dc560f8ada55a46f05093db54c0dbec569b8d7f38761cad25d4478b2b
    SUPABASE_URL=https://okchlapizmhoueeeldrh.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=<SUPABASE_SERVICE_ROLE_KEY_STAGING>
+   SUPABASE_SERVICE_ROLE_KEY=<Secret key (sb_secret_...) atau service_role JWT dari API Keys Staging>
    MAX_MEDIA_BYTES=5242880
    MAX_OUTBOUND_PER_MIN=20
    DEVICE_OS_NAME=Zen WHM CRM (Staging)

@@ -44,7 +44,10 @@ func LoadConfig() (*Config, error) {
 
 	serviceKey := strings.TrimSpace(os.Getenv("SUPABASE_SERVICE_ROLE_KEY"))
 	if serviceKey == "" {
-		return nil, fmt.Errorf("SUPABASE_SERVICE_ROLE_KEY is required")
+		serviceKey = strings.TrimSpace(os.Getenv("SUPABASE_SECRET_KEY"))
+	}
+	if serviceKey == "" {
+		return nil, fmt.Errorf("SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) is required")
 	}
 
 	maxMedia := int64(5 * 1024 * 1024)

@@ -82,6 +82,16 @@ type MessageUpsert struct {
 	MessageTimestamp  string  `json:"message_timestamp"`
 }
 
+func (s *SupabaseClient) applyAuthHeaders(req *http.Request) {
+	req.Header.Set("apikey", s.serviceRoleKey)
+	req.Header.Set("User-Agent", "zen-wa-bridge/1.0")
+	// Modern Supabase Secret keys (sb_secret_...) are NOT JWTs and must ONLY be sent
+	// via the `apikey` header; legacy service_role JWTs (eyJ...) also use Bearer.
+	if !strings.HasPrefix(s.serviceRoleKey, "sb_secret_") {
+		req.Header.Set("Authorization", "Bearer "+s.serviceRoleKey)
+	}
+}
+
 func (s *SupabaseClient) doREST(ctx context.Context, method, path string, payload any, prefer string) ([]byte, int, error) {
 	var bodyReader io.Reader
 	if payload != nil {
@@ -96,8 +106,7 @@ func (s *SupabaseClient) doREST(ctx context.Context, method, path string, payloa
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("apikey", s.serviceRoleKey)
-	req.Header.Set("Authorization", "Bearer "+s.serviceRoleKey)
+	s.applyAuthHeaders(req)
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -356,8 +365,7 @@ func (s *SupabaseClient) UploadMediaToStorage(ctx context.Context, objectPath, m
 	if err != nil {
 		return err
 	}
-	req.Header.Set("apikey", s.serviceRoleKey)
-	req.Header.Set("Authorization", "Bearer "+s.serviceRoleKey)
+	s.applyAuthHeaders(req)
 	req.Header.Set("Content-Type", mimeType)
 	req.Header.Set("x-upsert", "true")
 
@@ -380,8 +388,7 @@ func (s *SupabaseClient) DownloadMediaFromStorage(ctx context.Context, objectPat
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("apikey", s.serviceRoleKey)
-	req.Header.Set("Authorization", "Bearer "+s.serviceRoleKey)
+	s.applyAuthHeaders(req)
 
 	resp, err := s.storageHTTP.Do(req)
 	if err != nil {
