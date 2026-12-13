@@ -65,6 +65,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		KodeOutlet string  `json:"kode_outlet"`
+		Force      bool    `json:"force"`
 		ActorUID   *string `json:"actor_uid"`
 		ActorName  *string `json:"actor_name"`
 		ActorRole  *int    `json:"actor_role"`
@@ -79,7 +80,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := s.manager.ConnectForQR(outlet, ActorInfo{
+	res, err := s.manager.ConnectForQR(outlet, req.Force, ActorInfo{
 		UID:  req.ActorUID,
 		Name: req.ActorName,
 		Role: req.ActorRole,

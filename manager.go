@@ -46,6 +46,7 @@ type OutletSession struct {
 	waPhone     string
 	waPushName  string
 	lastError   string
+	qrActive    bool
 	actorOnPair *ActorInfo
 	rateMu      sync.Mutex
 	sendWindow  []time.Time
@@ -257,7 +258,7 @@ func (m *SessionManager) initAndConnectIfPaired(kodeOutlet string) error {
 	return nil
 }
 
-func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[string]any, error) {
+func (m *SessionManager) ConnectForQR(kodeOutlet string, force bool, actor ActorInfo) (map[string]any, error) {
 	sess := m.getOrCreateSession(kodeOutlet)
 	sess.mu.Lock()
 
@@ -284,6 +285,7 @@ func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[s
 			phone := PhoneFromJID(client.Store.ID.ToNonAD())
 			push := client.Store.PushName
 			sess.status = "CONNECTED"
+			sess.qrActive = false
 			sess.waJID = jidStr
 			sess.waPhone = phone
 			sess.waPushName = push
@@ -303,6 +305,18 @@ func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[s
 		}, nil
 	}
 
+	// Idempotency guard: if a QR pairing loop is already active for this outlet
+	// and caller did not explicitly request force refresh, keep current QR intact.
+	if !force && sess.qrActive && client.IsConnected() {
+		sess.mu.Unlock()
+		return map[string]any{
+			"kode_outlet":    kodeOutlet,
+			"status":         "QR_REQUIRED",
+			"already_active": true,
+			"message":        "QR pairing sudah aktif.",
+		}, nil
+	}
+
 	// Fresh QR pairing: reset any lingering disconnected socket cleanly
 	if client.IsConnected() {
 		client.Disconnect()
@@ -315,6 +329,7 @@ func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[s
 	}
 
 	sess.status = "QR_REQUIRED"
+	sess.qrActive = true
 	_ = m.supa.UpsertSession(m.rootCtx, SessionPatch{
 		KodeOutlet: kodeOutlet,
 		Status:     "QR_REQUIRED",
@@ -323,6 +338,7 @@ func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[s
 
 	if err := client.Connect(); err != nil {
 		sess.status = "ERROR"
+		sess.qrActive = false
 		sess.lastError = err.Error()
 		sess.mu.Unlock()
 		_ = m.supa.UpsertSession(m.rootCtx, SessionPatch{
@@ -336,6 +352,12 @@ func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[s
 
 	// Consume QR channel asynchronously and push updates to Supabase crm_wa_session_qr
 	go func() {
+		defer func() {
+			sess.mu.Lock()
+			sess.qrActive = false
+			sess.mu.Unlock()
+		}()
+
 		for evt := range qrChan {
 			switch evt.Event {
 			case "code":
@@ -347,10 +369,6 @@ func (m *SessionManager) ConnectForQR(kodeOutlet string, actor ActorInfo) (map[s
 				if err := m.supa.UpsertSessionQR(ctx, kodeOutlet, evt.Code, exp); err != nil {
 					log.Printf("[BRIDGE] upsert QR %s failed: %v", kodeOutlet, err)
 				}
-				_ = m.supa.UpsertSession(ctx, SessionPatch{
-					KodeOutlet: kodeOutlet,
-					Status:     "QR_REQUIRED",
-				})
 				cancel()
 			case "success":
 				ctx, cancel := context.WithTimeout(m.rootCtx, 10*time.Second)
@@ -410,6 +428,7 @@ func (m *SessionManager) DisconnectSession(kodeOutlet string, actor ActorInfo) (
 	_ = os.Remove(dbPath + "-shm")
 
 	sess.status = "DISCONNECTED"
+	sess.qrActive = false
 	sess.waJID = ""
 	sess.waPhone = ""
 	sess.waPushName = ""
