@@ -1,0 +1,25 @@
+services:
+  zen-wa-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zen-wa-bridge
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    environment:
+      - TZ=Asia/Jakarta
+      - PORT=8085
+      - DATA_DIR=/data
+      - BRIDGE_SECRET=${BRIDGE_SECRET}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - MAX_MEDIA_BYTES=5242880
+      - MAX_OUTBOUND_PER_MIN=20
+      - DEVICE_OS_NAME=Zen WHM CRM
+    volumes:
+      - zen_wa_bridge_data:/data
+    mem_limit: 256m
+
+volumes:
+  zen_wa_bridge_data:
