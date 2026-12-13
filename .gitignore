@@ -6,3 +6,4 @@ sessions/
 *.db-shm
 zen-wa-bridge
 zen-wa-bridge.exe
+docs/DEPLOY_COOLIFY_WA_BRIDGE.md
